@@ -1,6 +1,10 @@
 🖥️ Monte Seu PC — Laboratório Interativo de Hardware
 
+🚧 Status do Projeto: Em desenvolvimento ativo (MVP funcional publicado; novas peças, imagens reais e modos de desafio serão adicionados em breve).
+
 Simulador visual e interativo de montagem de computadores no navegador, desenvolvido para ajudar iniciantes e entusiastas a compreenderem tanto a prática visual quanto a lógica técnica de como cada componente e cabo se conecta em uma placa-mãe.
+
+🔗 Acesse a versão interativa no navegador: Clique aqui para abrir o simulador (substitua pelo seu link do GitHub Pages)
 
 ✨ Funcionalidades Principais
 
@@ -28,7 +32,7 @@ Abra o arquivo index.html diretamente em qualquer navegador moderno (Chrome, Edg
 
 🛠️ Tecnologias Utilizadas
 
-HTML5 & SVG Interativo: Ilustração vetorial da placa-mãe, trilhas, capacitores, dissipadores e miniaturas fotorrealistas dos componentes.
+HTML5 & SVG Interativo: Ilustração vetorial da placa-mãe, trilhas, capacitores, dissipadores e miniaturas dos componentes.
 
 Tailwind CSS: Estilização responsiva e interface escura inspirada em bancadas técnicas.
 
@@ -36,8 +40,10 @@ JavaScript (Vanilla ES6+): Gerenciamento de estado da bancada, física de arrast
 
 📌 Próximos Passos (Roadmap)
 
+[ ] Substituir/complementar miniaturas com imagens reais recortadas dos componentes e conectores.
+
+[ ] Expandir catálogo com mais opções de placas-mãe (ATX, mATX, Mini-ITX), fontes e refrigeração líquida (Water Cooler).
+
 [ ] Adicionar Modo Desafio / Falhas (diagnosticar um PC pré-montado que não dá vídeo).
 
 [ ] Incluir cálculo de consumo energético em Watts (TDP) em tempo real.
-
-[ ] Expandir catálogo com diferentes formatos de placa-mãe (ATX, mATX, Mini-ITX) e refrigeração líquida (Water Cooler).

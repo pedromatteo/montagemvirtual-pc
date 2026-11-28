@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monte Seu PC — Guia Visual e Interativo de Hardware</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070b0f;
+      color: #e2e8f0;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* Zonas de encaixe na placa-mãe */
+    .slot-zone {
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .slot-zone:hover .slot-highlight {
+      stroke: #38bdf8;
+      stroke-width: 2.5;
+      fill-opacity: 0.22;
+    }
+    .slot-valid .slot-highlight {
+      stroke: #22c55e !important;
+      stroke-width: 3 !important;
+      fill: #22c55e !important;
+      fill-opacity: 0.28 !important;
+      filter: drop-shadow(0 0 8px rgba(34, 197, 94, 0.6));
+    }
+    .slot-invalid .slot-highlight {
+      stroke: #ef4444 !important;
+      stroke-width: 3 !important;
+      fill: #ef4444 !important;
+      fill-opacity: 0.25 !important;
+    }
+    .slot-drag-over .slot-highlight {
+      stroke: #facc15 !important;
+      stroke-width: 4 !important;
+      fill: #facc15 !important;
+      fill-opacity: 0.35 !important;
+    }
+
+    /* Animação das travinhas plásticas da memória RAM e alavanca da CPU */
+    .ram-latch-top,
+    .ram-latch-bottom,
+    .cpu-lever-group,
+    .cpu-lid-group {
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.2s ease, stroke 0.2s ease;
+      cursor: pointer;
+    }
+
+    .latch-hit-area {
+      cursor: pointer;
+      pointer-events: all;
+    }
+    .installed-visual {
+      pointer-events: none;
+    }
+
+    /* Cartão arrastável */
+    .draggable-card {
+      touch-action: none;
+      cursor: grab;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .draggable-card:active {
+      cursor: grabbing;
+    }
+    .draggable-card.dragging-source {
+      opacity: 0.45;
+      transform: scale(0.97);
+    }
+
+    /* Fantasma flutuante durante o arrasto */
+    #drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) rotate(2deg) scale(1.04);
+      box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.8), 0 0 15px rgba(56, 189, 248, 0.45);
+      transition: opacity 0.1s ease;
+    }
+
+    /* Animação de pulso suave */
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    .animate-pulse-soft {
+      animation: pulse-soft 2s infinite ease-in-out;
+    }
+
+    /* Barra de rolagem estilizada */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d131a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #263342;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Cabeçalho Superior -->
+  <header class="bg-[#0d131a] border-b border-slate-800 px-4 py-3 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+          <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-white leading-tight">Monte Seu PC — Laboratório Interativo</h1>
+          <p class="text-xs text-slate-400">Arraste as peças até a placa-mãe ou clique para selecionar e encaixar</p>
+        </div>
+      </div>
+
+      <!-- Barra de Progresso Guiado em 5 Etapas -->
+      <div class="hidden lg:flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 px-3 py-1.5 rounded-xl text-xs" id="step-tracker">
+        <!-- Preenchido via JS -->
+      </div>
+
+      <!-- Botões de Ação -->
+      <div class="flex items-center gap-2">
+        <button id="btn-reset" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer">
+          Reiniciar Bancada
+        </button>
+        <button id="btn-power" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/25 flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9" />
+          </svg>
+          Ligar Computador
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner de Feedback / Instrução Atual -->
+  <div id="feedback-banner" class="bg-sky-950/70 border-b border-sky-800/60 px-4 py-2.5 transition-colors duration-300">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+        <span id="feedback-badge" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-semibold border border-sky-500/30 shrink-0">DICA</span>
+        <p id="feedback-text" class="text-slate-200">Arraste uma peça da coluna à esquerda direto para o encaixe na placa-mãe, ou clique nela e depois no local desejado.</p>
+      </div>
+      <button id="btn-clear-selection" class="hidden text-xs text-amber-300 hover:text-amber-200 underline shrink-0 cursor-pointer">
+        Cancelar seleção
+      </button>
+    </div>
+  </div>
+
+  <!-- Área Principal em 3 Colunas -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- COLUNA 1: Inventário de Componentes e Cabos (3 colunas no desktop) -->
+    <section class="lg:col-span-3 bg-[#0d131a] border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          Peças e Cabos
+        </h2>
+        <span class="text-[11px] text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-md">Arraste ou Clique</span>
+      </div>
+
+      <!-- Abas de Filtro -->
+      <div class="grid grid-cols-3 gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs">
+        <button data-filter="all" class="filter-tab py-1.5 rounded-lg font-medium bg-sky-600 text-white transition cursor-pointer">Todos</button>
+        <button data-filter="parts" class="filter-tab py-1.5 rounded-lg font-medium text-slate-400 hover:text-white transition cursor-pointer">Peças</button>
+        <button data-filter="cables" class="filter-tab py-1.5 rounded-lg font-medium text-slate-400 hover:text-white transition cursor-pointer">Cabos</button>
+      </div>
+
+      <!-- Lista de Itens -->
+      <div id="inventory-list" class="flex flex-col gap-2.5 max-h-[68vh] overflow-y-auto pr-1">
+        <!-- Gerado dinamicamente via JS -->
+      </div>
+    </section>
+
+    <!-- COLUNA 2: Bancada Interativa / Placa-Mãe SVG Fotorrealista (6 colunas no desktop) -->
+    <section class="lg:col-span-6 bg-[#0d131a] border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-white">Placa-Mãe (Vista Superior)</h2>
+          <p class="text-xs text-slate-400">Clique nas travinhas da RAM ou na alavanca da CPU para abrir e fechar</p>
+        </div>
+        <div class="flex items-center gap-2 text-[11px]">
+          <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/30 border border-emerald-400 inline-block"></span> Encaixe certo</span>
+          <span class="flex items-center gap-1 text-amber-400"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500/30 border border-amber-400 inline-block"></span> Trava</span>
+        </div>
+      </div>
+
+      <!-- Container SVG Responsivo -->
+      <div class="relative w-full bg-[#080c10] rounded-xl border border-slate-800/90 p-2 overflow-hidden shadow-inner">
+        <svg id="motherboard-svg" viewBox="0 0 640 620" class="w-full h-auto select-none">
+          <defs>
+            <!-- Padrão de textura PCB (fibra de vidro) -->
+            <pattern id="pcb-texture" width="12" height="12" patternUnits="userSpaceOnUse">
+              <rect width="12" height="12" fill="#111922" />
+              <circle cx="2" cy="2" r="0.6" fill="#1b2735" />
+              <circle cx="8" cy="8" r="0.6" fill="#1b2735" />
+              <path d="M0 6 L12 6 M6 0 L6 12" stroke="#16202c" stroke-width="0.4" />
+            </pattern>
+
+            <!-- Gradiente de alumínio escovado para dissipadores VRM -->
+            <linearGradient id="vrm-metal" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#475569" />
+              <stop offset="45%" stop-color="#1e293b" />
+              <stop offset="70%" stop-color="#334155" />
+              <stop offset="100%" stop-color="#0f172a" />
+            </linearGradient>
+
+            <!-- Gradiente metálico prateado (capacitores, IHS CPU, blindagem) -->
+            <linearGradient id="silver-metal" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#e2e8f0" />
+              <stop offset="50%" stop-color="#94a3b8" />
+              <stop offset="100%" stop-color="#475569" />
+            </linearGradient>
+
+            <!-- Gradiente dourado para contatos e alavanca -->
+            <linearGradient id="gold-metal" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#fde047" />
+              <stop offset="50%" stop-color="#eab308" />
+              <stop offset="100%" stop-color="#a16207" />
+            </linearGradient>
+
+            <!-- Gradiente de cobre (heatpipes) -->
+            <linearGradient id="copper-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fdba74" />
+              <stop offset="50%" stop-color="#ea580c" />
+              <stop offset="100%" stop-color="#7c2d12" />
+            </linearGradient>
+          </defs>
+
+          <!-- Base da Placa-Mãe (PCB) -->
+          <rect x="20" y="15" width="600" height="590" rx="16" fill="url(#pcb-texture)" stroke="#334155" stroke-width="3" />
+
+          <!-- Furos de parafuso nos cantos -->
+          <g fill="#090d12" stroke="#94a3b8" stroke-width="2">
+            <circle cx="42" cy="37" r="6" />
+            <circle cx="598" cy="37" r="6" />
+            <circle cx="42" cy="583" r="6" />
+            <circle cx="598" cy="583" r="6" />
+            <circle cx="320" cy="37" r="5" />
+            <circle cx="320" cy="583" r="5" />
+          </g>
+
+          <!-- Trilhas decorativas de circuito impresso -->
+          <g stroke="#1e3a5f" stroke-width="1.3" fill="none" opacity="0.65">
+            <path d="M275 180 L345 180 L360 165 L375 165" />
+            <path d="M275 190 L348 190 L363 175 L375 175" />
+            <path d="M275 200 L351 200 L366 185 L375 185" />
+            <path d="M210 250 L210 315 L230 335" />
+            <path d="M220 250 L220 310 L240 330" />
+            <path d="M440 430 L510 430 L535 455" />
+          </g>
+
+          <!-- Painel Traseiro de Entradas (I/O Shield) -->
+          <rect x="28" y="38" width="52" height="195" rx="6" fill="url(#silver-metal)" stroke="#475569" stroke-width="1.5" />
+          <text x="54" y="135" fill="#0f172a" font-size="10" font-weight="bold" text-anchor="middle" transform="rotate(-90 54 135)">PAINEL TRASEIRO (USB / HDMI)</text>
+
+          <!-- Dissipadores de Energia (VRM Heatsinks) -->
+          <g>
+            <!-- VRM Superior -->
+            <rect x="135" y="34" width="165" height="36" rx="5" fill="url(#vrm-metal)" stroke="#64748b" stroke-width="1.5" />
+            <line x1="145" y1="44" x2="290" y2="44" stroke="#64748b" stroke-width="1" />
+            <line x1="145" y1="52" x2="290" y2="52" stroke="#64748b" stroke-width="1" />
+            <line x1="145" y1="60" x2="290" y2="60" stroke="#64748b" stroke-width="1" />
+            <!-- VRM Esquerdo -->
+            <rect x="92" y="88" width="38" height="145" rx="5" fill="url(#vrm-metal)" stroke="#64748b" stroke-width="1.5" />
+            <line x1="102" y1="98" x2="102" y2="223" stroke="#64748b" stroke-width="1" />
+            <line x1="111" y1="98" x2="111" y2="223" stroke="#64748b" stroke-width="1" />
+            <line x1="120" y1="98" x2="120" y2="223" stroke="#64748b" stroke-width="1" />
+          </g>
+
+          <!-- Capacitores Sólidos e Bobinas ao redor da CPU -->
+          <g>
+            <circle cx="144" cy="96" r="6" fill="url(#silver-metal)" stroke="#334155" />
+            <circle cx="144" cy="114" r="6" fill="url(#silver-metal)" stroke="#334155" />
+            <circle cx="144" cy="132" r="6" fill="url(#silver-metal)" stroke="#334155" />
+            <circle cx="144" cy="150" r="6" fill="url(#silver-metal)" stroke="#334155" />
+            <rect x="155" y="88" width="14" height="14" rx="2" fill="#1e293b" stroke="#475569" />
+            <rect x="155" y="108" width="14" height="14" rx="2" fill="#1e293b" stroke="#475569" />
+            <rect x="155" y="128" width="14" height="14" rx="2" fill="#1e293b" stroke="#475569" />
+          </g>
+
+          <!-- Dissipador do Chipset (Inferior Direito) -->
+          <rect x="435" y="455" width="110" height="85" rx="8" fill="url(#vrm-metal)" stroke="#475569" stroke-width="2" />
+          <text x="490" y="502" fill="#94a3b8" font-size="11" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">CHIPSET B760</text>
+
+          <!-- Bateria CR2032 -->
+          <g onclick="inspectZone('cmos')" class="cursor-pointer">
+            <circle cx="385" cy="485" r="20" fill="#0f172a" stroke="#475569" stroke-width="2" />
+            <circle cx="385" cy="485" r="15" fill="url(#silver-metal)" />
+            <text x="385" y="488" fill="#1e293b" font-size="7" font-weight="bold" text-anchor="middle">CR2032</text>
+          </g>
+
+          <!-- ========================================================= -->
+          <!-- ZONA 1: CONECTOR DE ENERGIA DA CPU (EPS 8-PINOS)          -->
+          <!-- ========================================================= -->
+          <g id="zone-cpu_power" class="slot-zone" data-slot="cpu_power">
+            <rect x="75" y="26" width="52" height="32" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5" class="slot-highlight" />
+            <!-- 8 pinos internos -->
+            <g fill="#090d12" stroke="#94a3b8" stroke-width="0.8">
+              <rect x="81" y="31" width="8" height="8" rx="1" />
+              <rect x="92" y="31" width="8" height="8" rx="1" />
+              <rect x="103" y="31" width="8" height="8" rx="1" />
+              <rect x="114" y="31" width="8" height="8" rx="1" />
+              <rect x="81" y="43" width="8" height="8" rx="1" />
+              <rect x="92" y="43" width="8" height="8" rx="1" />
+              <rect x="103" y="43" width="8" height="8" rx="1" />
+              <rect x="114" y="43" width="8" height="8" rx="1" />
+            </g>
+            <text x="101" y="69" fill="#94a3b8" font-size="8.5" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">ENERGIA CPU</text>
+            <g id="installed-cpu_power" class="installed-visual"></g>
+          </g>
+
+          <!-- ========================================================= -->
+          <!-- ZONA 2: CONECTOR DO COOLER (CPU_FAN)                      -->
+          <!-- ========================================================= -->
+          <g id="zone-cpu_fan" class="slot-zone" data-slot="cpu_fan">
+            <rect x="315" y="38" width="44" height="22" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5" class="slot-highlight" />
+            <circle cx="323" cy="49" r="2.2" fill="#eab308" />
+            <circle cx="332" cy="49" r="2.2" fill="#eab308" />
+            <circle cx="341" cy="49" r="2.2" fill="#eab308" />
+            <circle cx="350" cy="49" r="2.2" fill="#eab308" />
+            <text x="337" y="71" fill="#94a3b8" font-size="8.5" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">CPU_FAN</text>
+            <g id="installed-cpu_fan" class="installed-visual"></g>
+          </g>
+
+          <!-- ========================================================= -->
+          <!-- ZONA 3: SOCKET DO PROCESSADOR (LGA1700) + ALAVANCA        -->
+          <!-- ========================================================= -->
+          <g id="zone-cpu" class="slot-zone" data-slot="cpu">
+            <!-- Base do Socket -->
+            <rect x="178" y="92" width="124" height="136" rx="8" fill="#0f172a" stroke="#64748b" stroke-width="2" class="slot-highlight" />
+            <!-- Área interna de pinos dourados -->
+            <rect x="192" y="106" width="96" height="108" rx="4" fill="#1e1b12" stroke="#a16207" stroke-width="1" />
+            <rect x="218" y="135" width="44" height="50" rx="2" fill="#0f172a" />
+            <!-- Triângulo de alinhamento no canto inferior esquerdo -->
+            <polygon points="196,208 205,208 196,199" fill="#eab308" />
+            <text x="240" y="164" fill="#eab308" font-size="9" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">LGA 1700</text>
+
+            <!-- Processador Instalado (fica abaixo da moldura metálica) -->
+            <g id="installed-cpu" class="installed-visual"></g>
+
+            <!-- Moldura Metálica de Retenção (ILM) -->
+            <g id="cpu-lid-group" class="cpu-lid-group">
+              <path d="M184 98 H296 V222 H184 Z M198 112 V208 H282 V112 Z" fill="url(#silver-metal)" fill-rule="evenodd" stroke="#334155" stroke-width="1.2" opacity="0.92" />
+            </g>
+
+            <!-- Alavanca Metálica Lateral (Clicável para abrir/fechar) -->
+            <g id="cpu-lever-group" class="cpu-lever-group" onclick="toggleCpuLever(event)">
+              <rect x="302" y="96" width="16" height="132" fill="transparent" class="latch-hit-area" />
+              <line id="cpu-lever-rod" x1="307" y1="102" x2="307" y2="218" stroke="url(#silver-metal)" stroke-width="4" stroke-linecap="round" />
+              <circle id="cpu-lever-handle" cx="307" cy="218" r="6" fill="#eab308" stroke="#713f12" stroke-width="1.5" />
+            </g>
+
+            <!-- Cooler Instalado (por cima de tudo) -->
+            <g id="installed-cooler" class="installed-visual"></g>
+            <text x="240" y="242" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">BERÇO DO PROCESSADOR</text>
+          </g>
+
+          <!-- ========================================================= -->
+          <!-- ZONA 4: SLOTS DE MEMÓRIA RAM (A1, A2, B1, B2) + TRAVINHAS -->
+          <!-- ========================================================= -->
+          <g id="ram-bank">
+            <text x="435" y="74" fill="#cbd5e1" font-size="9.5" font-weight="bold" text-anchor="middle">SLOTS DE MEMÓRIA RAM (DDR4)</text>
+
+            <!-- Slot A1 (x=376) -->
+            <g id="zone-ram_a1" class="slot-zone" data-slot="ram_a1">
+              <rect x="376" y="96" width="22" height="148" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.5" class="slot-highlight" />
+              <line x1="387" y1="100" x2="387" y2="240" stroke="#334155" stroke-width="2" />
+              <!-- Chanfro (dente DDR4) -->
+              <rect x="383" y="176" width="8" height="5" fill="#475569" />
+              <text x="387" y="268" fill="#64748b" font-size="8" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">A1</text>
+              <g id="installed-ram_a1" class="installed-visual"></g>
+              <!-- Travinha Superior A1 -->
+              <g onclick="toggleRamLatch('ram_a1', event)" class="latch-hit-area">
+                <rect x="373" y="80" width="28" height="18" fill="transparent" />
+                <rect id="latch-top-ram_a1" x="377" y="84" width="20" height="12" rx="2" fill="#475569" stroke="#94a3b8" stroke-width="1" class="ram-latch-top" />
+              </g>
+              <!-- Travinha Inferior A1 -->
+              <g onclick="toggleRamLatch('ram_a1', event)" class="latch-hit-area">
+                <rect x="373" y="242" width="28" height="18" fill="transparent" />
+                <rect id="latch-bot-ram_a1" x="377" y="244" width="20" height="12" rx="2" fill="#475569" stroke="#94a3b8" stroke-width="1" class="ram-latch-bottom" />
+              </g>
+            </g>
+
+            <!-- Slot A2 (x=408 - Recomendado Principal) -->
+            <g id="zone-ram_a2" class="slot-zone" data-slot="ram_a2">
+              <rect x="408" y="96" width="22" height="148" rx="3" fill="#131f2e" stroke="#38bdf8" stroke-width="1.5" class="slot-highlight" />
+              <line x1="419" y1="100" x2="419" y2="240" stroke="#38bdf8" stroke-width="2" opacity="0.6" />
+              <rect x="415" y="176" width="8" height="5" fill="#38bdf8" />
+              <text x="419" y="268" fill="#38bdf8" font-size="8" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">A2★</text>
+              <g id="installed-ram_a2" class="installed-visual"></g>
+              <g onclick="toggleRamLatch('ram_a2', event)" class="latch-hit-area">
+                <rect x="405" y="80" width="28" height="18" fill="transparent" />
+                <rect id="latch-top-ram_a2" x="409" y="84" width="20" height="12" rx="2" fill="#475569" stroke="#94a3b8" stroke-width="1" class="ram-latch-top" />
+              </g>
+              <g onclick="toggleRamLatch('ram_a2', event)" class="latch-hit-area">
+                <rect x="405" y="242" width="28" height="18" fill="transparent" />
+                <rect id="latch-bot-ram_a2" x="409" y="244" width="20" height="12" rx="2" fill="#475569" stroke="#94a3b8" stroke-width="1" class="ram-latch-bottom" />
+              </g>
+            </g>
+
+            <!-- Slot B1 (x=440) -->
+            <g id="zone-ram_b1" class="slot-zone" data-slot="ram_b1">
+              <rect x="440" y="96" width="22" height="148" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.5" class="slot-highlight" />
+              <line x1="451" y1="100" x2="451" y2="240" stroke="#334155" stroke-width="2" />
+              <rect x="447" y="176" width="8" height="5" fill="#475569" />
+              <text x="451" y="268" fill="#64748b" font-size="8" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">B1</text>
+              <g id="installed-ram_b1" class="installed-visual"></g>
+              <g onclick="toggleRamLatch('ram_b1', event)" class="latch-hit-area">
+                <rect x="437" y="80" width="28" height="18" fill="transparent" />
+                <rect id="latch-top-ram_b1" x="441" y="84" width="20" height="12" rx="2" fill="#475569" stroke="#94a3b8" stroke-width="1" class="ram-latch-top" />
+              </g>
+              <g onclick="toggleRamLatch('ram_b1', event)" class="latch-hit-area">
+                <rect x="437" y="242" width="28" height="18" fill="transparent" />
+                <rect id="latch-bot-ram_b1" x="441" y="244" width="20" height="12" rx="2" fill="#475569" stroke="#94a3b8" stroke-width="1" class="ram-latch-bottom" />
+              </g>
+            </g>
+
+            <!-- Slot B2 (x=472 - Recomendado Dual Channel) -->
+            <g id="zone-ram_b2" class="slot-zone" data-slot="ram_b2">
+              <rect x="472" y="96" width="22" height="148" rx="3" fill="#131f2e" stroke="#38bdf8" stroke-width="1.5" class="slot-highlight" />
+              <line x1="483" y1="100" x2="483" y2="240" stroke="#38bdf8" stroke-width="2" opacity="0.6" />
+              <rect x="479" y="176" width="8" height="5" fill="#38bdf8" />
+              <text x="483" y="268" fill="#38bdf8" font-size="8" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">B2★</text>
+              <g id="installed-ram_b2" class="installed-visual"></g>
+              <g onclick="toggleRamLatch('ram_b2', event)" class="latch-hit-area">
+                <rect x="469" y="80" width="28" height="18" fill="transparent" />
+                <rect id="latch-top-ram_b2" x="473" y="84" width="20" height="12" rx="2" fill="#475569" stroke="#94a3b8" stroke-width="1" class="ram-latch-top" />
+              </g>
+              <g onclick="toggleRamLatch('ram_b2', event)" class="latch-hit-area">
+                <rect x="469" y="242" width="28" height="18" fill="transparent" />
+                <rect id="latch-bot-ram_b2" x="473" y="244" width="20" height="12" rx="2" fill="#475569" stroke="#94a3b8" stroke-width="1" class="ram-latch-bottom" />
+              </g>
+            </g>
+          </g>
+
+          <!-- ========================================================= -->
+          <!-- ZONA 5: CONECTOR PRINCIPAL DE ENERGIA (ATX 24-PINOS)      -->
+          <!-- ========================================================= -->
+          <g id="zone-atx_24" class="slot-zone" data-slot="atx_24">
+            <rect x="556" y="110" width="38" height="145" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="2" class="slot-highlight" />
+            <!-- Grade de 24 pinos -->
+            <g fill="#090d12" stroke="#94a3b8" stroke-width="0.7">
+              <rect x="563" y="118" width="9" height="8" rx="1" /><rect x="577" y="118" width="9" height="8" rx="1" />
+              <rect x="563" y="129" width="9" height="8" rx="1" /><rect x="577" y="129" width="9" height="8" rx="1" />
+              <rect x="563" y="140" width="9" height="8" rx="1" /><rect x="577" y="140" width="9" height="8" rx="1" />
+              <rect x="563" y="151" width="9" height="8" rx="1" /><rect x="577" y="151" width="9" height="8" rx="1" />
+              <rect x="563" y="162" width="9" height="8" rx="1" /><rect x="577" y="162" width="9" height="8" rx="1" />
+              <rect x="563" y="173" width="9" height="8" rx="1" /><rect x="577" y="173" width="9" height="8" rx="1" />
+              <rect x="563" y="184" width="9" height="8" rx="1" /><rect x="577" y="184" width="9" height="8" rx="1" />
+              <rect x="563" y="195" width="9" height="8" rx="1" /><rect x="577" y="195" width="9" height="8" rx="1" />
+              <rect x="563" y="206" width="9" height="8" rx="1" /><rect x="577" y="206" width="9" height="8" rx="1" />
+              <rect x="563" y="217" width="9" height="8" rx="1" /><rect x="577" y="217" width="9" height="8" rx="1" />
+              <rect x="563" y="228" width="9" height="8" rx="1" /><rect x="577" y="228" width="9" height="8" rx="1" />
+              <rect x="563" y="239" width="9" height="8" rx="1" /><rect x="577" y="239" width="9" height="8" rx="1" />
+            </g>
+            <text x="575" y="270" fill="#cbd5e1" font-size="8.5" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">ATX 24P</text>
+            <g id="installed-atx_24" class="installed-visual"></g>
+          </g>
+
+          <!-- ========================================================= -->
+          <!-- ZONA 6: SLOT SSD M.2 NVMe                                 -->
+          <!-- ========================================================= -->
+          <g id="zone-m2" class="slot-zone" data-slot="m2">
+            <rect x="175" y="285" width="165" height="44" rx="5" fill="#0f172a" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3" class="slot-highlight" />
+            <!-- Conector M-Key à direita -->
+            <rect x="326" y="290" width="10" height="34" rx="2" fill="#1e293b" stroke="#eab308" stroke-width="1.2" />
+            <!-- Porca de fixação à esquerda -->
+            <circle cx="186" cy="307" r="4.5" fill="url(#silver-metal)" stroke="#334155" />
+            <text x="255" y="311" fill="#94a3b8" font-size="9" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">SLOT SSD M.2 NVMe</text>
+            <g id="installed-m2" class="installed-visual"></g>
+          </g>
+
+          <!-- ========================================================= -->
+          <!-- ZONA 7: SLOT PCIe x16 (PLACA DE VÍDEO)                    -->
+          <!-- ========================================================= -->
+          <g id="zone-gpu" class="slot-zone" data-slot="gpu">
+            <!-- Blindagem metálica reforçada PCIe -->
+            <rect x="85" y="362" width="295" height="24" rx="4" fill="#1e293b" stroke="#94a3b8" stroke-width="2.2" class="slot-highlight" />
+            <line x1="95" y1="374" x2="365" y2="374" stroke="#090d12" stroke-width="4" />
+            <!-- Trava lateral direita do PCIe -->
+            <polygon points="380,362 394,356 394,392 380,386" fill="#475569" stroke="#94a3b8" stroke-width="1" />
+            <text x="232" y="401" fill="#cbd5e1" font-size="9" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">SLOT PCIe x16 (PLACA DE VÍDEO)</text>
+            <g id="installed-gpu" class="installed-visual"></g>
+          </g>
+
+          <!-- ========================================================= -->
+          <!-- ZONA 8: ENERGIA DA PLACA DE VÍDEO (PCIe 8-PINOS)          -->
+          <!-- ========================================================= -->
+          <g id="zone-gpu_power" class="slot-zone" data-slot="gpu_power">
+            <rect x="295" y="422" width="54" height="30" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5" class="slot-highlight" />
+            <text x="322" y="440" fill="#94a3b8" font-size="8" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">GPU 8-PIN</text>
+            <g id="installed-gpu_power" class="installed-visual"></g>
+          </g>
+
+          <!-- ========================================================= -->
+          <!-- ZONA 9: PAINEL FRONTAL (BOTÃO LIGAR - F_PANEL)            -->
+          <!-- ========================================================= -->
+          <g id="zone-f_panel" class="slot-zone" data-slot="f_panel">
+            <rect x="445" y="556" width="76" height="28" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5" class="slot-highlight" />
+            <!-- Pinos coloridos padrão F_PANEL -->
+            <circle cx="456" cy="565" r="2.2" fill="#22c55e" />
+            <circle cx="468" cy="565" r="2.2" fill="#22c55e" />
+            <circle cx="480" cy="565" r="2.2" fill="#ef4444" />
+            <circle cx="492" cy="565" r="2.2" fill="#ef4444" />
+            <circle cx="456" cy="575" r="2.2" fill="#38bdf8" />
+            <circle cx="468" cy="575" r="2.2" fill="#38bdf8" />
+            <circle cx="480" cy="575" r="2.2" fill="#eab308" />
+            <circle cx="492" cy="575" r="2.2" fill="#eab308" />
+            <text x="483" y="596" fill="#cbd5e1" font-size="8.5" font-weight="bold" text-anchor="middle" font-family="JetBrains Mono">BOTÃO LIGAR (F_PANEL)</text>
+            <g id="installed-f_panel" class="installed-visual"></g>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- COLUNA 3: Guia Didático e Raio-X da Peça Selecionada (3 colunas no desktop) -->
+    <section class="lg:col-span-3 bg-[#0d131a] border border-slate-800 rounded-2xl p-3.5 flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+          <svg class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Guia Visual e Raio-X
+        </h2>
+        <span id="guide-category" class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">Geral</span>
+      </div>
+
+      <!-- Conteúdo Dinâmico da Peça / Encaixe -->
+      <div id="guide-content" class="flex flex-col gap-3 text-xs">
+        <!-- Preenchido via JS -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal de Diagnóstico ao Ligar o Computador (POST / BIOS) -->
+  <div id="boot-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-[#0f172a] border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div id="boot-status-icon" class="w-9 h-9 rounded-xl flex items-center justify-center"></div>
+          <div>
+            <h3 id="boot-title" class="text-base font-bold text-white">Teste de Inicialização</h3>
+            <p id="boot-subtitle" class="text-xs text-slate-400">Verificação de energia e conexões</p>
+          </div>
+        </div>
+        <button id="close-boot-modal" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="boot-checklist" class="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1 text-xs">
+        <!-- Lista de verificações -->
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-slate-800">
+        <button id="btn-modal-ok" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition cursor-pointer">
+          Entendi, voltar à bancada
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Elemento Fantasma para Arrasto (Drag-and-Drop Universal Mouse + Touch) -->
+  <div id="drag-ghost" class="hidden bg-slate-900/95 border-2 border-sky-400 rounded-xl px-3 py-2 flex items-center gap-2.5 text-xs text-white font-semibold">
+    <div id="drag-ghost-icon" class="w-10 h-10 flex items-center justify-center"></div>
+    <div>
+      <div id="drag-ghost-title">Peça</div>
+      <div class="text-[10px] text-sky-300">Solte no encaixe iluminado</div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CATÁLOGO DE PEÇAS E CABOS (COM MINIATURAS FOTORREALISTAS SVG)
+    // =========================================================================
+    const INVENTORY_ITEMS = [
+      {
+        id: 'cpu_intel',
+        name: 'Processador Intel Core i5',
+        subtitle: 'Cérebro do PC • Encaixe LGA1700',
+        category: 'parts',
+        targetType: 'cpu',
+        compatible: true,
+        analogy: 'É como o maestro de uma orquestra: ele lê todas as tarefas e coordena o que cada peça deve fazer.',
+        howToInstall: '1. Clique na alavanca dourada ao lado do berço para abrir a tampa metálica.\n2. Arraste ou clique no processador alinhando a setinha dourada do canto.\n3. Feche a alavanca para travar.',
+        techDetails: 'Socket LGA1700 • 10 Núcleos • Sem pinos na base (contatos planos banhados a ouro). TDP: 65W.',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <rect x="8" y="8" width="48" height="48" rx="4" fill="#15803d" stroke="#22c55e" stroke-width="1.5"/>
+          <rect x="14" y="13" width="36" height="38" rx="4" fill="url(#silver-metal)" stroke="#475569" stroke-width="1"/>
+          <path d="M14 24 H11 V40 H14 M50 24 H53 V40 H50" fill="#94a3b8"/>
+          <polygon points="11,51 16,51 11,46" fill="#facc15"/>
+          <text x="32" y="34" fill="#0f172a" font-size="7" font-weight="bold" text-anchor="middle">CORE i5</text>
+        </svg>`
+      },
+      {
+        id: 'cpu_ryzen',
+        name: 'Processador AMD Ryzen (Incompatível)',
+        subtitle: 'Encaixe AM4 com pinos na base',
+        category: 'parts',
+        targetType: 'cpu',
+        compatible: false,
+        incompatibleReason: 'Encaixe físico diferente! Este Ryzen usa padrão AM4 (com centenas de pinos finos na base), enquanto esta placa-mãe é padrão LGA1700.',
+        analogy: 'É como tentar colocar uma tomada de 3 pinos redondos em um bocal de lâmpada: são formatos feitos para placas diferentes.',
+        howToInstall: 'Não force! Se você tentar apertar um processador de outra marca ou geração na placa errada, os pinos entortam na hora.',
+        techDetails: 'Socket AM4 (PGA - Pin Grid Array) • 1331 pinos dourados na parte inferior do processador.',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <rect x="8" y="8" width="48" height="48" rx="4" fill="#166534" stroke="#eab308" stroke-width="1.5"/>
+          <rect x="14" y="14" width="36" height="36" rx="2" fill="url(#silver-metal)" stroke="#64748b"/>
+          <text x="32" y="34" fill="#0f172a" font-size="7" font-weight="bold" text-anchor="middle">RYZEN</text>
+          <circle cx="12" cy="52" r="2" fill="#facc15"/>
+        </svg>`
+      },
+      {
+        id: 'cooler_air',
+        name: 'Cooler do Processador',
+        subtitle: 'Ventoinha + Dissipador de Alumínio',
+        category: 'parts',
+        targetType: 'cpu_fan',
+        requiresCpuInstalled: true,
+        compatible: true,
+        analogy: 'O processador esquenta muito rápido quando trabalha. O cooler funciona como um radiador com ventilador para jogar esse calor para fora.',
+        howToInstall: 'Instale somente DEPOIS que o processador já estiver travado no lugar. Encaixe sobre o processador e ligue o fio no pino CPU_FAN.',
+        techDetails: 'Dissipador radial em alumínio com núcleo de cobre • Conector PWM 4 pinos (controle automático de rotação).',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <circle cx="32" cy="32" r="24" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+          <circle cx="32" cy="32" r="19" fill="#0f172a" stroke="#334155"/>
+          <path d="M32 32 C26 20, 38 14, 42 22 M32 32 C44 26, 50 38, 42 42 M32 32 C38 44, 26 50, 22 42 M32 32 C20 38, 14 26, 22 22" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <circle cx="32" cy="32" r="7" fill="#334155" stroke="#38bdf8" stroke-width="1.5"/>
+        </svg>`
+      },
+      {
+        id: 'ram_ddr4_1',
+        name: 'Memória RAM 8GB DDR4 (Pente 1)',
+        subtitle: 'Mesa de trabalho rápida • Pente 1',
+        category: 'parts',
+        targetType: 'ram',
+        compatible: true,
+        analogy: 'Se o SSD é o armário onde você guarda arquivos, a memória RAM é a mesa de estudos: quanto maior, mais programas cabem abertos ao mesmo tempo.',
+        howToInstall: '1. Abra as travinhas das pontas do slot (clique nelas ou solte direto no slot).\n2. Alinhe o corte (dente) da parte dourada com a divisória do slot.\n3. Pressione até ouvir um "clique" das travas fechando.',
+        techDetails: 'DDR4 3200MHz • 288 pinos • Dente assimétrico posicionado para evitar encaixe invertido ou DDR3.',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <rect x="6" y="18" width="52" height="26" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+          <rect x="11" y="23" width="8" height="12" rx="1" fill="#1e293b" stroke="#475569"/>
+          <rect x="22" y="23" width="8" height="12" rx="1" fill="#1e293b" stroke="#475569"/>
+          <rect x="34" y="23" width="8" height="12" rx="1" fill="#1e293b" stroke="#475569"/>
+          <rect x="45" y="23" width="8" height="12" rx="1" fill="#1e293b" stroke="#475569"/>
+          <rect x="8" y="42" width="24" height="4" fill="#eab308"/>
+          <rect x="36" y="42" width="20" height="4" fill="#eab308"/>
+        </svg>`
+      },
+      {
+        id: 'ram_ddr4_2',
+        name: 'Memória RAM 8GB DDR4 (Pente 2)',
+        subtitle: 'Segundo pente para Dual Channel',
+        category: 'parts',
+        targetType: 'ram',
+        compatible: true,
+        analogy: 'Colocar dois pentes iguais nos slots recomendados (A2 e B2) dobra a largura da estrada por onde os dados passam.',
+        howToInstall: 'Instale nos slots destacados em azul (A2 e B2) para ativar o modo Dual Channel automaticamente.',
+        techDetails: 'DDR4 3200MHz • Módulo pareado para operação em canal duplo (128-bit bus).',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <rect x="6" y="18" width="52" height="26" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+          <rect x="11" y="23" width="8" height="12" rx="1" fill="#1e293b" stroke="#475569"/>
+          <rect x="22" y="23" width="8" height="12" rx="1" fill="#1e293b" stroke="#475569"/>
+          <rect x="34" y="23" width="8" height="12" rx="1" fill="#1e293b" stroke="#475569"/>
+          <rect x="45" y="23" width="8" height="12" rx="1" fill="#1e293b" stroke="#475569"/>
+          <rect x="8" y="42" width="24" height="4" fill="#eab308"/>
+          <rect x="36" y="42" width="20" height="4" fill="#eab308"/>
+        </svg>`
+      },
+      {
+        id: 'ram_ddr3',
+        name: 'Memória Antiga DDR3 (Incompatível)',
+        subtitle: 'Geração anterior • Chanfro deslocado',
+        category: 'parts',
+        targetType: 'ram',
+        compatible: false,
+        incompatibleReason: 'Geração incompatível! O dente (chanfro) da memória DDR3 fica em uma posição diferente da DDR4, impedindo o encaixe físico na placa.',
+        analogy: 'É como a chave de uma fechadura antiga: ela até entra na fresta, mas o dente bate no pino errado e não deixa descer.',
+        howToInstall: 'Nunca force um pente de memória se o corte não estiver alinhado com a divisória plástica do slot.',
+        techDetails: 'DDR3 1600MHz • 240 pinos • Tensão 1.5V (incompatível com controladores DDR4 de 1.2V).',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <rect x="6" y="18" width="52" height="26" rx="3" fill="#14532d" stroke="#ef4444" stroke-width="1.5"/>
+          <rect x="12" y="24" width="10" height="11" fill="#0f172a"/>
+          <rect x="27" y="24" width="10" height="11" fill="#0f172a"/>
+          <rect x="42" y="24" width="10" height="11" fill="#0f172a"/>
+          <rect x="8" y="42" width="14" height="4" fill="#eab308"/>
+          <rect x="26" y="42" width="30" height="4" fill="#eab308"/>
+        </svg>`
+      },
+      {
+        id: 'ssd_nvme',
+        name: 'SSD NVMe M.2 1TB',
+        subtitle: 'Armazenamento ultrarrápido sem cabos',
+        category: 'parts',
+        targetType: 'm2',
+        compatible: true,
+        analogy: 'É o arquivo permanente do computador onde ficam o Windows, seus jogos e fotos. Por ir direto na placa-mãe, não precisa de fios.',
+        howToInstall: 'Encaixe a ponta dourada no conector M.2 em um ângulo leve, abaixe o corpo do SSD e prenda o parafusinho na ponta oposta.',
+        techDetails: 'Formato M.2 2280 • Interface PCIe Gen4 x4 NVMe • Leitura até 5.000 MB/s.',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <rect x="8" y="22" width="48" height="20" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/>
+          <rect x="16" y="26" width="10" height="12" rx="1" fill="#334155"/>
+          <rect x="30" y="26" width="16" height="12" rx="1" fill="#1e293b"/>
+          <rect x="52" y="24" width="5" height="16" fill="#eab308"/>
+          <circle cx="10" cy="32" r="2.5" fill="#070b0f" stroke="#94a3b8"/>
+        </svg>`
+      },
+      {
+        id: 'gpu_rtx',
+        name: 'Placa de Vídeo (GPU)',
+        subtitle: 'Processamento gráfico e saída de imagem',
+        category: 'parts',
+        targetType: 'gpu',
+        compatible: true,
+        analogy: 'É a artista do computador: transforma códigos em imagens 3D, vídeos e jogos na tela do monitor.',
+        howToInstall: 'Alinhe o conector longo dourado com o primeiro slot reforçado (PCIe x16) e pressione até a trava lateral levantar.',
+        techDetails: 'Interface PCIe 4.0 x16 • 8GB GDDR6 • Requer alimentação auxiliar PCIe 8-pinos da fonte.',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <rect x="6" y="16" width="52" height="30" rx="4" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5"/>
+          <circle cx="21" cy="31" r="10" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+          <circle cx="43" cy="31" r="10" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+          <circle cx="21" cy="31" r="3" fill="#38bdf8"/>
+          <circle cx="43" cy="31" r="3" fill="#38bdf8"/>
+          <rect x="14" y="46" width="28" height="4" fill="#eab308"/>
+        </svg>`
+      },
+      {
+        id: 'cable_atx24',
+        name: 'Cabo Principal ATX 24-Pinos',
+        subtitle: 'Energia geral da placa-mãe',
+        category: 'cables',
+        targetType: 'atx_24',
+        compatible: true,
+        analogy: 'É a tomada principal que traz energia da fonte para alimentar toda a placa-mãe, memórias e portas USB.',
+        howToInstall: 'Encaixe o conector largo de 24 pinos na borda direita da placa-mãe observando o lado da trava plástica.',
+        techDetails: 'Conector ATX 20+4 pinos • Linhas de +12V, +5V, +3.3V e sinal PS_ON# para acionamento da fonte.',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <path d="M10 48 Q22 30 34 26" stroke="#334155" stroke-width="8" fill="none" stroke-linecap="round"/>
+          <rect x="28" y="12" width="24" height="32" rx="3" fill="#1e293b" stroke="#eab308" stroke-width="1.5"/>
+          <line x1="34" y1="16" x2="34" y2="40" stroke="#64748b" stroke-width="2" stroke-dasharray="3 2"/>
+          <line x1="44" y1="16" x2="44" y2="40" stroke="#64748b" stroke-width="2" stroke-dasharray="3 2"/>
+        </svg>`
+      },
+      {
+        id: 'cable_eps',
+        name: 'Cabo Energia CPU (4+4 Pinos)',
+        subtitle: 'Alimentação dedicada do processador',
+        category: 'cables',
+        targetType: 'cpu_power',
+        compatible: true,
+        analogy: 'O processador precisa de uma linha de energia exclusiva e estável no topo da placa para não faltar força em tarefas pesadas.',
+        howToInstall: 'Conecte no canto superior esquerdo da placa-mãe (acima do processador). Atenção para não confundir com o cabo da placa de vídeo!',
+        techDetails: 'Conector EPS12V (4+4 pinos) • Polaridade invertida em relação ao PCIe para evitar troca acidental.',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <path d="M12 46 L28 32" stroke="#eab308" stroke-width="6" stroke-linecap="round"/>
+          <rect x="26" y="16" width="24" height="22" rx="3" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="38" y="30" fill="#38bdf8" font-size="8" font-weight="bold" text-anchor="middle">CPU</text>
+        </svg>`
+      },
+      {
+        id: 'cable_pcie',
+        name: 'Cabo Energia GPU (6+2 Pinos)',
+        subtitle: 'Alimentação extra da placa de vídeo',
+        category: 'cables',
+        targetType: 'gpu_power',
+        compatible: true,
+        analogy: 'Placas de vídeo modernas consomem bastante energia para gerar gráficos em alta definição e precisam desse reforço direto da fonte.',
+        howToInstall: 'Junte as duas partes (6+2 pinos) e conecte na alimentação dedicada da placa de vídeo.',
+        techDetails: 'Conector PCIe 6+2 pinos • Fornece até 150W adicionais em +12V.',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <path d="M12 46 L28 32" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+          <rect x="26" y="16" width="24" height="22" rx="3" fill="#1e293b" stroke="#22c55e" stroke-width="1.5"/>
+          <text x="38" y="30" fill="#22c55e" font-size="8" font-weight="bold" text-anchor="middle">PCIe</text>
+        </svg>`
+      },
+      {
+        id: 'cable_fpanel',
+        name: 'Cabos do Botão Ligar (F_PANEL)',
+        subtitle: 'Liga o botão do gabinete à placa-mãe',
+        category: 'cables',
+        targetType: 'f_panel',
+        compatible: true,
+        analogy: 'Quando você aperta o botão na frente do gabinete, é esse fiozinho que avisa a placa-mãe para acordar o computador.',
+        howToInstall: 'Encaixe nos pinos coloridos no canto inferior direito da placa-mãe (POWER SW, RESET SW e LEDs).',
+        techDetails: 'Header padrão Intel Front Panel 9-pinos • Contato momentâneo para acionamento do circuito de partida.',
+        thumbSvg: `<svg viewBox="0 0 64 64" class="w-full h-full">
+          <line x1="12" y1="48" x2="26" y2="32" stroke="#22c55e" stroke-width="3"/>
+          <line x1="18" y1="50" x2="32" y2="34" stroke="#ef4444" stroke-width="3"/>
+          <line x1="24" y1="52" x2="38" y2="36" stroke="#38bdf8" stroke-width="3"/>
+          <rect x="24" y="16" width="24" height="18" rx="2" fill="#0f172a" stroke="#94a3b8" stroke-width="1.5"/>
+          <text x="36" y="28" fill="#e2e8f0" font-size="7" font-weight="bold" text-anchor="middle">PWR</text>
+        </svg>`
+      }
+    ];
+
+    // =========================================================================
+    // 2. ESTADO DA BANCADA DE MONTAGEM
+    // =========================================================================
+    const state = {
+      filter: 'all',
+      selectedItemId: null,
+      cpuLeverOpen: false,
+      ramLatchesOpen: {
+        ram_a1: false,
+        ram_a2: false,
+        ram_b1: false,
+        ram_b2: false
+      },
+      installed: {
+        cpu: null,
+        cpu_fan: null,
+        ram_a1: null,
+        ram_a2: null,
+        ram_b1: null,
+        ram_b2: null,
+        m2: null,
+        gpu: null,
+        atx_24: null,
+        cpu_power: null,
+        gpu_power: null,
+        f_panel: null
+      }
+    };
+
+    // =========================================================================
+    // 3. FUNÇÕES DE INTERFACE E RENDERIZAÇÃO DO INVENTÁRIO
+    // =========================================================================
+    function renderInventory() {
+      const container = document.getElementById('inventory-list');
+      container.innerHTML = '';
+
+      const installedIds = Object.values(state.installed).filter(Boolean);
+
+      const filtered = INVENTORY_ITEMS.filter(item => {
+        if (state.filter === 'all') return true;
+        return item.category === state.filter;
+      });
+
+      filtered.forEach(item => {
+        const isInstalled = installedIds.includes(item.id);
+        const isSelected = state.selectedItemId === item.id;
+
+        const card = document.createElement('div');
+        card.className = `draggable-card rounded-xl p-2.5 border flex items-center gap-3 ${
+          isInstalled
+            ? 'bg-emerald-950/25 border-emerald-800/50 opacity-65'
+            : isSelected
+              ? 'bg-sky-950/60 border-sky-400 ring-2 ring-sky-400/40'
+              : 'bg-slate-900/90 border-slate-800 hover:border-slate-600'
+        }`;
+
+        card.innerHTML = `
+          <div class="w-12 h-12 rounded-lg bg-slate-950 border border-slate-800 p-1 shrink-0 flex items-center justify-center">
+            ${item.thumbSvg}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-1">
+              <h3 class="text-xs font-bold text-white truncate">${item.name}</h3>
+              ${isInstalled ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold shrink-0">Instalado</span>' : ''}
+            </div>
+            <p class="text-[11px] text-slate-400 truncate mt-0.5">${item.subtitle}</p>
+          </div>
+        `;
+
+        // Clique simples: seleciona o item e mostra o guia didático
+        card.addEventListener('click', () => {
+          showItemGuide(item);
+          if (isInstalled) {
+            setFeedback('INFO', `${item.name} já está instalado na placa-mãe. Clique no encaixe dele na placa se quiser removê-lo.`, 'sky');
+            return;
+          }
+          if (state.selectedItemId === item.id) {
+            clearSelection();
+          } else {
+            selectItemForPlacement(item);
+          }
+        });
+
+        // Suporte a Arrastar-e-Soltar (Pointer Events: funciona com Mouse e Touch!)
+        if (!isInstalled) {
+          setupPointerDrag(card, item);
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function selectItemForPlacement(item) {
+      state.selectedItemId = item.id;
+      renderInventory();
+      highlightMatchingSlots(item);
+      document.getElementById('btn-clear-selection').classList.remove('hidden');
+      setFeedback('SELECIONADO', `Agora clique no encaixe iluminado na placa-mãe para instalar: ${item.name}`, 'sky');
+    }
+
+    function clearSelection() {
+      state.selectedItemId = null;
+      document.getElementById('btn-clear-selection').classList.add('hidden');
+      clearSlotHighlights();
+      renderInventory();
+    }
+
+    function highlightMatchingSlots(item) {
+      clearSlotHighlights();
+      document.querySelectorAll('.slot-zone').forEach(zone => {
+        const slotName = zone.dataset.slot;
+        const isRamTarget = item.targetType === 'ram' && slotName.startsWith('ram_');
+        const isDirectTarget = slotName === item.targetType;
+
+        if (isRamTarget || isDirectTarget) {
+          zone.classList.add(item.compatible ? 'slot-valid' : 'slot-invalid');
+        }
+      });
+    }
+
+    function clearSlotHighlights() {
+      document.querySelectorAll('.slot-zone').forEach(zone => {
+        zone.classList.remove('slot-valid', 'slot-invalid', 'slot-drag-over');
+      });
+    }
+
+    // =========================================================================
+    // 4. SISTEMA UNIVERSAL DE ARRASTAR-E-SOLTAR (MOUSE + TOUCH)
+    // =========================================================================
+    function setupPointerDrag(cardElement, item) {
+      let startX = 0;
+      let startY = 0;
+      let isDragging = false;
+      const ghost = document.getElementById('drag-ghost');
+
+      cardElement.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        startX = e.clientX;
+        startY = e.clientY;
+        isDragging = false;
+
+        const onPointerMove = (moveEvent) => {
+          const dx = Math.abs(moveEvent.clientX - startX);
+          const dy = Math.abs(moveEvent.clientY - startY);
+
+          // Só inicia o arrasto após mover 6px (preserva o clique normal!)
+          if (!isDragging && (dx > 6 || dy > 6)) {
+            isDragging = true;
+            state.selectedItemId = item.id;
+            showItemGuide(item);
+            highlightMatchingSlots(item);
+            cardElement.classList.add('dragging-source');
+
+            document.getElementById('drag-ghost-icon').innerHTML = item.thumbSvg;
+            document.getElementById('drag-ghost-title').textContent = item.name;
+            ghost.classList.remove('hidden');
+          }
+
+          if (isDragging) {
+            ghost.style.left = `${moveEvent.clientX}px`;
+            ghost.style.top = `${moveEvent.clientY}px`;
+
+            // Detecta qual zona da placa-mãe está embaixo do cursor
+            document.querySelectorAll('.slot-zone').forEach(z => z.classList.remove('slot-drag-over'));
+            const elemBelow = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
+            const zoneBelow = elemBelow ? elemBelow.closest('.slot-zone') : null;
+            if (zoneBelow) {
+              zoneBelow.classList.add('slot-drag-over');
+            }
+          }
+        };
+
+        const onPointerUp = (upEvent) => {
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
+
+          if (isDragging) {
+            cardElement.classList.remove('dragging-source');
+            ghost.classList.add('hidden');
+            document.querySelectorAll('.slot-zone').forEach(z => z.classList.remove('slot-drag-over'));
+
+            const elemBelow = document.elementFromPoint(upEvent.clientX, upEvent.clientY);
+            const zoneBelow = elemBelow ? elemBelow.closest('.slot-zone') : null;
+
+            if (zoneBelow) {
+              attemptInstall(item, zoneBelow.dataset.slot);
+            } else {
+              clearSelection();
+              setFeedback('DICA', 'Você soltou fora da placa-mãe. Arraste até um dos encaixes iluminados.', 'sky');
+            }
+          }
+        };
+
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+      });
+    }
+
+    // =========================================================================
+    // 5. TRAVINHAS ARTICULADAS (MEMÓRIA RAM E ALAVANCA DA CPU)
+    // =========================================================================
+    function toggleCpuLever(event) {
+      if (event) event.stopPropagation();
+
+      if (state.installed.cpu_fan) {
+        setFeedback('BLOQUEADO', 'Remova o cooler primeiro antes de mexer na alavanca do processador.', 'amber');
+        return;
+      }
+
+      state.cpuLeverOpen = !state.cpuLeverOpen;
+      updateMechanicalLatches();
+
+      if (state.cpuLeverOpen) {
+        setFeedback('ALAVANCA ABERTA', 'Berço do processador destravado! Agora você pode colocar ou retirar o processador.', 'emerald');
+      } else {
+        setFeedback('ALAVANCA FECHADA', 'Moldura metálica travada com segurança.', 'sky');
+      }
+    }
+
+    function toggleRamLatch(slotId, event) {
+      if (event) event.stopPropagation();
+
+      if (state.installed[slotId]) {
+        // Se já tem memória instalada e o usuário clica na trava para abrir, destrava e ejeta a memória!
+        const removedId = state.installed[slotId];
+        state.installed[slotId] = null;
+        state.ramLatchesOpen[slotId] = true;
+        updateMechanicalLatches();
+        renderMotherboardState();
+        renderInventory();
+        updateStepTracker();
+        setFeedback('MEMÓRIA REMOVIDA', 'As travinhas abriram e ejetaram o pente de memória do slot.', 'amber');
+        return;
+      }
+
+      state.ramLatchesOpen[slotId] = !state.ramLatchesOpen[slotId];
+      updateMechanicalLatches();
+
+      if (state.ramLatchesOpen[slotId]) {
+        setFeedback('TRAVINHAS ABERTAS', `As travas do slot ${slotId.replace('ram_', '').toUpperCase()} abriram! Agora encaixe a memória RAM.`, 'emerald');
+      } else {
+        setFeedback('TRAVINHAS FECHADAS', `As travas do slot ${slotId.replace('ram_', '').toUpperCase()} foram fechadas.`, 'sky');
+      }
+    }
+
+    function updateMechanicalLatches() {
+      // Alavanca e tampa metálica da CPU
+      const lid = document.getElementById('cpu-lid-group');
+      const rod = document.getElementById('cpu-lever-rod');
+      const handle = document.getElementById('cpu-lever-handle');
+
+      if (state.cpuLeverOpen) {
+        lid.style.transform = 'translateX(-14px) scaleX(0.88)';
+        lid.style.opacity = '0.35';
+        rod.setAttribute('y2', '115');
+        handle.setAttribute('cy', '115');
+        handle.setAttribute('fill', '#22c55e');
+      } else {
+        lid.style.transform = 'translateX(0px) scaleX(1)';
+        lid.style.opacity = '0.92';
+        rod.setAttribute('y2', '218');
+        handle.setAttribute('cy', '218');
+        handle.setAttribute('fill', '#eab308');
+      }
+
+      // Travinhas plásticas dos 4 slots de RAM
+      ['ram_a1', 'ram_a2', 'ram_b1', 'ram_b2'].forEach(slotId => {
+        const isOpen = state.ramLatchesOpen[slotId];
+        const topLatch = document.getElementById(`latch-top-${slotId}`);
+        const botLatch = document.getElementById(`latch-bot-${slotId}`);
+
+        if (isOpen) {
+          topLatch.style.transform = 'translateY(-6px) rotate(-18deg)';
+          topLatch.setAttribute('fill', '#22c55e');
+          topLatch.setAttribute('stroke', '#86efac');
+          botLatch.style.transform = 'translateY(6px) rotate(18deg)';
+          botLatch.setAttribute('fill', '#22c55e');
+          botLatch.setAttribute('stroke', '#86efac');
+        } else {
+          topLatch.style.transform = 'translateY(0px) rotate(0deg)';
+          topLatch.setAttribute('fill', '#475569');
+          topLatch.setAttribute('stroke', '#94a3b8');
+          botLatch.style.transform = 'translateY(0px) rotate(0deg)';
+          botLatch.setAttribute('fill', '#475569');
+          botLatch.setAttribute('stroke', '#94a3b8');
+        }
+      });
+    }
+
+    // =========================================================================
+    // 6. LÓGICA DE ENCAIXE E VALIDAÇÃO FÍSICA
+    // =========================================================================
+    function attemptInstall(item, slotId) {
+      // Verifica se o tipo de slot corresponde
+      const isRamSlot = slotId.startsWith('ram_');
+      const matchesZone = (item.targetType === 'ram' && isRamSlot) || (item.targetType === slotId);
+
+      if (!matchesZone) {
+        clearSelection();
+        setFeedback('ENCAIXE ERRADO', `O componente "${item.name}" não pertence a este conector. Observe o formato e a legenda da placa.`, 'red');
+        return;
+      }
+
+      // Verifica incompatibilidade física real (ex: Ryzen AM4 ou RAM DDR3)
+      if (!item.compatible) {
+        clearSelection();
+        showItemGuide(item);
+        setFeedback('INCOMPATÍVEL!', item.incompatibleReason, 'red');
+        return;
+      }
+
+      // Regra específica da CPU: exige alavanca aberta (ou abre automaticamente se o usuário arrastou direto, ensinando o processo)
+      if (slotId === 'cpu') {
+        if (!state.cpuLeverOpen) {
+          state.cpuLeverOpen = true;
+          updateMechanicalLatches();
+          setFeedback('DICA DE SEGURANÇA', 'Abrimos a alavanca metálica para você! Agora clique na alavanca dourada ao lado do processador para travá-lo.', 'amber');
+          state.installed.cpu = item.id;
+          clearSelection();
+          renderMotherboardState();
+          renderInventory();
+          updateStepTracker();
+          return;
+        } else {
+          state.installed.cpu = item.id;
+          state.cpuLeverOpen = false;
+          updateMechanicalLatches();
+          clearSelection();
+          renderMotherboardState();
+          renderInventory();
+          updateStepTracker();
+          setFeedback('SUCESSO!', 'Processador encaixado com o triângulo alinhado e alavanca travada!', 'emerald');
+          return;
+        }
+      }
+
+      // Regra específica do Cooler: precisa do processador instalado primeiro
+      if (slotId === 'cpu_fan' && !state.installed.cpu) {
+        clearSelection();
+        setFeedback('ORDEM DE MONTAGEM', 'Instale primeiro o Processador no berço antes de colocar o Cooler por cima dele!', 'amber');
+        return;
+      }
+
+      // Regra específica da Memória RAM: verifica travinhas
+      if (isRamSlot) {
+        if (state.installed[slotId]) {
+          clearSelection();
+          setFeedback('SLOT OCUPADO', 'Já existe uma memória instalada neste slot. Clique nela se quiser remover.', 'amber');
+          return;
+        }
+
+        // Abre as travinhas visualmente e fecha com o "clique" de encaixe
+        state.ramLatchesOpen[slotId] = true;
+        updateMechanicalLatches();
+
+        state.installed[slotId] = item.id;
+        clearSelection();
+        renderMotherboardState();
+        renderInventory();
+        updateStepTracker();
+
+        setTimeout(() => {
+          state.ramLatchesOpen[slotId] = false;
+          updateMechanicalLatches();
+        }, 320);
+
+        const slotLabel = slotId.replace('ram_', '').toUpperCase();
+        const isRecommended = slotId === 'ram_a2' || slotId === 'ram_b2';
+        setFeedback(
+          'CLIQUE! MEMÓRIA TRAVADA',
+          isRecommended
+            ? `Excelente! Memória encaixada no slot ${slotLabel} (recomendado para Dual Channel) e travinhas fechadas.`
+            : `Memória encaixada no slot ${slotLabel} e travinhas fechadas. Dica: os slots A2 e B2 oferecem melhor desempenho em dupla.`,
+          'emerald'
+        );
+        return;
+      }
+
+      // Regra para GPU Power: idealmente ter a GPU instalada
+      if (slotId === 'gpu_power' && !state.installed.gpu) {
+        clearSelection();
+        setFeedback('FALTA A PLACA DE VÍDEO', 'Encaixe primeiro a Placa de Vídeo no slot PCIe x16 antes de ligar o cabo de energia dela.', 'amber');
+        return;
+      }
+
+      // Instalação padrão dos demais componentes e cabos
+      state.installed[slotId] = item.id;
+      clearSelection();
+      renderMotherboardState();
+      renderInventory();
+      updateStepTracker();
+      setFeedback('CONECTADO!', `${item.name} instalado corretamente.`, 'emerald');
+    }
+
+    // =========================================================================
+    // 7. DESENHO DAS PEÇAS INSTALADAS NA PLACA-MÃE (SVG FOTORREALISTA)
+    // =========================================================================
+    function renderMotherboardState() {
+      // 1. Processador
+      const cpuGroup = document.getElementById('installed-cpu');
+      cpuGroup.innerHTML = state.installed.cpu ? `
+        <rect x="195" y="109" width="90" height="102" rx="6" fill="url(#silver-metal)" stroke="#334155" stroke-width="1.5" />
+        <polygon points="198,207 207,207 198,198" fill="#eab308" />
+        <text x="240" y="156" fill="#0f172a" font-size="11" font-weight="bold" text-anchor="middle">INTEL CORE i5</text>
+        <text x="240" y="170" fill="#334155" font-size="8" font-weight="bold" text-anchor="middle">LGA 1700</text>
+      ` : '';
+
+      // 2. Cooler do Processador
+      const coolerGroup = document.getElementById('installed-cooler');
+      coolerGroup.innerHTML = state.installed.cpu_fan ? `
+        <g>
+          <circle cx="240" cy="160" r="64" fill="#0f172a" stroke="#475569" stroke-width="3" opacity="0.95" />
+          <circle cx="240" cy="160" r="54" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+          <path d="M240 160 C222 125, 255 110, 268 132 M240 160 C275 142, 290 175, 268 188 M240 160 C258 195, 225 210, 212 188 M240 160 C205 178, 190 145, 212 132" stroke="#94a3b8" stroke-width="6" fill="none" stroke-linecap="round" />
+          <circle cx="240" cy="160" r="18" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+          <text x="240" y="163" fill="#38bdf8" font-size="7.5" font-weight="bold" text-anchor="middle">COOLER</text>
+          <!-- Cabo ligado ao CPU_FAN -->
+          <path d="M285 112 Q315 80 337 54" stroke="#eab308" stroke-width="3.5" fill="none" />
+          <rect x="319" y="40" width="36" height="18" rx="3" fill="#1e293b" stroke="#22c55e" stroke-width="1.5" />
+        </g>
+      ` : '';
+
+      // 3. Pentes de Memória RAM
+      const ramPositions = {
+        ram_a1: 380,
+        ram_a2: 412,
+        ram_b1: 444,
+        ram_b2: 476
+      };
+      Object.entries(ramPositions).forEach(([slotId, xPos]) => {
+        const group = document.getElementById(`installed-${slotId}`);
+        group.innerHTML = state.installed[slotId] ? `
+          <rect x="${xPos}" y="99" width="14" height="142" rx="2" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+          <rect x="${xPos + 3}" y="108" width="8" height="124" rx="1" fill="#1e293b" />
+          <line x1="${xPos + 7}" y1="114" x2="${xPos + 7}" y2="226" stroke="#38bdf8" stroke-width="2" />
+        ` : '';
+      });
+
+      // 4. SSD M.2 NVMe
+      const m2Group = document.getElementById('installed-m2');
+      m2Group.innerHTML = state.installed.m2 ? `
+        <rect x="184" y="291" width="144" height="32" rx="3" fill="#0f172a" stroke="#22c55e" stroke-width="1.5" />
+        <rect x="202" y="296" width="24" height="22" rx="2" fill="#334155" />
+        <rect x="234" y="296" width="38" height="22" rx="2" fill="#1e293b" />
+        <rect x="278" y="296" width="38" height="22" rx="2" fill="#1e293b" />
+        <circle cx="188" cy="307" r="3.5" fill="#e2e8f0" />
+        <text x="256" y="310" fill="#e2e8f0" font-size="8" font-weight="bold" text-anchor="middle">SSD NVMe 1TB</text>
+      ` : '';
+
+      // 5. Placa de Vídeo (GPU)
+      const gpuGroup = document.getElementById('installed-gpu');
+      gpuGroup.innerHTML = state.installed.gpu ? `
+        <g>
+          <rect x="78" y="346" width="318" height="58" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+          <rect x="88" y="352" width="298" height="46" rx="4" fill="#0f172a" />
+          <!-- Heatpipe de cobre -->
+          <line x1="95" y1="355" x2="375" y2="355" stroke="url(#copper-metal)" stroke-width="3" />
+          <!-- Duas ventoinhas -->
+          <circle cx="165" cy="375" r="19" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+          <circle cx="165" cy="375" r="6" fill="#38bdf8" />
+          <circle cx="295" cy="375" r="19" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+          <circle cx="295" cy="375" r="6" fill="#38bdf8" />
+          <text x="230" y="378" fill="#e2e8f0" font-size="9" font-weight="bold" text-anchor="middle">PLACA DE VÍDEO RTX</text>
+        </g>
+      ` : '';
+
+      // 6. Cabos Conectados
+      document.getElementById('installed-atx_24').innerHTML = state.installed.atx_24 ? `
+        <rect x="558" y="112" width="34" height="141" rx="4" fill="#0f172a" stroke="#22c55e" stroke-width="2" />
+        <path d="M592 182 Q618 182 622 225" stroke="#334155" stroke-width="12" fill="none" stroke-linecap="round" />
+        <text x="575" y="186" fill="#22c55e" font-size="8" font-weight="bold" text-anchor="middle" transform="rotate(-90 575 186)">24-PIN OK</text>
+      ` : '';
+
+      document.getElementById('installed-cpu_power').innerHTML = state.installed.cpu_power ? `
+        <rect x="77" y="28" width="48" height="28" rx="3" fill="#0f172a" stroke="#22c55e" stroke-width="2" />
+        <path d="M101 28 Q101 12 135 12" stroke="#eab308" stroke-width="6" fill="none" stroke-linecap="round" />
+        <text x="101" y="45" fill="#22c55e" font-size="7.5" font-weight="bold" text-anchor="middle">EPS OK</text>
+      ` : '';
+
+      document.getElementById('installed-gpu_power').innerHTML = state.installed.gpu_power ? `
+        <rect x="297" y="424" width="50" height="26" rx="3" fill="#0f172a" stroke="#22c55e" stroke-width="2" />
+        <path d="M322 424 L322 404" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" />
+        <text x="322" y="440" fill="#22c55e" font-size="7.5" font-weight="bold" text-anchor="middle">PCIe OK</text>
+      ` : '';
+
+      document.getElementById('installed-f_panel').innerHTML = state.installed.f_panel ? `
+        <rect x="447" y="558" width="72" height="24" rx="3" fill="#0f172a" stroke="#22c55e" stroke-width="2" />
+        <path d="M483 582 L483 606" stroke="#22c55e" stroke-width="4" stroke-linecap="round" />
+        <text x="483" y="573" fill="#22c55e" font-size="7.5" font-weight="bold" text-anchor="middle">PWR OK</text>
+      ` : '';
+    }
+
+    // =========================================================================
+    // 8. PAINEL LATERAL DIREITO (GUIA DIDÁTICO E ANALOGIAS)
+    // =========================================================================
+    function showDefaultGuide() {
+      document.getElementById('guide-category').textContent = 'Como Usar';
+      document.getElementById('guide-content').innerHTML = `
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
+          <h3 class="font-bold text-white text-sm">Monte no seu ritmo</h3>
+          <p class="text-slate-300 leading-relaxed">
+            Você tem <strong>duas formas</strong> de montar este computador:
+          </p>
+          <ul class="space-y-1.5 text-slate-300 list-disc pl-4">
+            <li><strong>Arrastar e Soltar:</strong> Segure uma peça na lista à esquerda e arraste até o encaixe dela na placa-mãe.</li>
+            <li><strong>Clicar e Encaixar:</strong> Clique na peça para selecioná-la e depois clique no local iluminado em verde.</li>
+          </ul>
+        </div>
+
+        <div class="bg-sky-950/35 border border-sky-800/50 rounded-xl p-3 flex flex-col gap-1.5">
+          <span class="text-[11px] font-bold text-sky-300">Dica das Travinhas</span>
+          <p class="text-slate-300 leading-relaxed">
+            Experimente clicar nas <strong>travinhas nas pontas dos slots de memória RAM</strong> e na <strong>alavanca dourada do processador</strong> para ver como elas prendem os componentes na vida real.
+          </p>
+        </div>
+      `;
+    }
+
+    function showItemGuide(item) {
+      document.getElementById('guide-category').textContent = item.category === 'parts' ? 'Componente' : 'Cabo de Energia';
+      document.getElementById('guide-content').innerHTML = `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center gap-3">
+          <div class="w-14 h-14 rounded-lg bg-slate-950 border border-slate-800 p-1.5 shrink-0">
+            ${item.thumbSvg}
+          </div>
+          <div>
+            <h3 class="font-bold text-white text-sm leading-snug">${item.name}</h3>
+            <p class="text-[11px] text-sky-400 mt-0.5">${item.subtitle}</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5">
+          <span class="text-[11px] font-bold text-emerald-400">Para que serve? (Na prática)</span>
+          <p class="text-slate-200 leading-relaxed">${item.analogy}</p>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col gap-1.5">
+          <span class="text-[11px] font-bold text-amber-400">Como encaixar sem quebrar</span>
+          <p class="text-slate-300 whitespace-pre-line leading-relaxed">${item.howToInstall}</p>
+        </div>
+
+        <details class="bg-slate-950 border border-slate-800 rounded-xl p-2.5">
+          <summary class="cursor-pointer text-[11px] font-semibold text-slate-400 hover:text-white">
+            Ver detalhes técnicos (Modo Avançado)
+          </summary>
+          <p class="mt-2 pt-2 border-t border-slate-800 text-[11px] font-mono text-slate-300 leading-relaxed">
+            ${item.techDetails}
+          </p>
+        </details>
+      `;
+    }
+
+    function inspectZone(zoneId) {
+      if (zoneId === 'cmos') {
+        document.getElementById('guide-category').textContent = 'Placa-Mãe';
+        document.getElementById('guide-content').innerHTML = `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-col gap-2">
+            <h3 class="font-bold text-white text-sm">Bateria CR2032 (CMOS)</h3>
+            <p class="text-slate-300 leading-relaxed">
+              É uma pilha de relógio comum que mantém a data, a hora e as configurações da placa-mãe salvas mesmo quando o computador está fora da tomada.
+            </p>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 9. TRILHA DE PROGRESSO E TESTE DE LIGAR (BOOT)
+    // =========================================================================
+    function updateStepTracker() {
+      const hasRam = Boolean(state.installed.ram_a1 || state.installed.ram_a2 || state.installed.ram_b1 || state.installed.ram_b2);
+      const steps = [
+        { label: '1. CPU', done: Boolean(state.installed.cpu && !state.cpuLeverOpen) },
+        { label: '2. Cooler', done: Boolean(state.installed.cpu_fan) },
+        { label: '3. RAM', done: hasRam },
+        { label: '4. SSD/GPU', done: Boolean(state.installed.m2 && state.installed.gpu) },
+        { label: '5. Cabos', done: Boolean(state.installed.atx_24 && state.installed.cpu_power && state.installed.f_panel) }
+      ];
+
+      const tracker = document.getElementById('step-tracker');
+      tracker.innerHTML = steps.map(s => `
+        <span class="px-2 py-0.5 rounded-md font-medium ${
+          s.done ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'text-slate-400'
+        }">${s.done ? '✓ ' : ''}${s.label}</span>
+      `).join('');
+    }
+
+    function runBootDiagnostic() {
+      const hasAnyRam = Boolean(state.installed.ram_a1 || state.installed.ram_a2 || state.installed.ram_b1 || state.installed.ram_b2);
+      const isDualChannel = Boolean(state.installed.ram_a2 && state.installed.ram_b2);
+
+      const checks = [
+        {
+          ok: Boolean(state.installed.cpu),
+          title: 'Processador (CPU)',
+          msg: state.installed.cpu ? 'Processador instalado no socket LGA1700.' : 'Falta instalar o processador no berço principal.'
+        },
+        {
+          ok: Boolean(state.installed.cpu && !state.cpuLeverOpen),
+          title: 'Trava do Processador',
+          msg: !state.cpuLeverOpen ? 'Alavanca metálica fechada e travada.' : 'Atenção: você colocou o processador, mas esqueceu de fechar a alavanca dourada!'
+        },
+        {
+          ok: Boolean(state.installed.cpu_fan),
+          title: 'Refrigeração (Cooler + CPU_FAN)',
+          msg: state.installed.cpu_fan ? 'Cooler instalado e conectado ao CPU_FAN.' : 'Perigo de superaquecimento: instale o cooler sobre o processador.'
+        },
+        {
+          ok: hasAnyRam,
+          title: 'Memória RAM',
+          msg: !hasAnyRam
+            ? 'Sem memória RAM o computador apita e não dá imagem na tela.'
+            : isDualChannel
+              ? 'Excelente! Dois pentes instalados em A2 e B2 (Dual Channel ativo).'
+              : 'Memória detectada! Dica: use os dois pentes nos slots A2 e B2 para velocidade máxima.'
+        },
+        {
+          ok: Boolean(state.installed.m2),
+          title: 'Armazenamento (SSD NVMe)',
+          msg: state.installed.m2 ? 'SSD M.2 pronto para iniciar o sistema operacional.' : 'Falta encaixar o SSD M.2 para armazenar o sistema.'
+        },
+        {
+          ok: Boolean(state.installed.gpu && state.installed.gpu_power),
+          title: 'Placa de Vídeo e Energia PCIe',
+          msg: (state.installed.gpu && state.installed.gpu_power)
+            ? 'Placa de vídeo encaixada e alimentada pelo cabo 6+2 pinos.'
+            : !state.installed.gpu
+              ? 'Falta encaixar a placa de vídeo no slot PCIe x16.'
+              : 'A placa de vídeo está no slot, mas falta ligar o cabo de energia PCIe 8-pinos nela!'
+        },
+        {
+          ok: Boolean(state.installed.atx_24 && state.installed.cpu_power && state.installed.f_panel),
+          title: 'Cabos da Fonte e Botão Ligar',
+          msg: (state.installed.atx_24 && state.installed.cpu_power && state.installed.f_panel)
+            ? 'Energia principal (24P), energia da CPU (EPS) e botão ligar (F_PANEL) conectados.'
+            : 'Verifique se ligou os cabos ATX 24-pinos, Energia CPU e Botão Ligar (F_PANEL).'
+        }
+      ];
+
+      const allPassed = checks.every(c => c.ok);
+      const modal = document.getElementById('boot-modal');
+      const icon = document.getElementById('boot-status-icon');
+      const title = document.getElementById('boot-title');
+      const subtitle = document.getElementById('boot-subtitle');
+      const list = document.getElementById('boot-checklist');
+
+      if (allPassed) {
+        icon.className = 'w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/40';
+        icon.innerHTML = '✓';
+        title.textContent = 'Computador Ligado com Sucesso!';
+        subtitle.textContent = 'Todos os componentes passaram no teste de inicialização (POST).';
+      } else {
+        icon.className = 'w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center border border-amber-500/40';
+        icon.innerHTML = '!';
+        title.textContent = 'O PC ainda não está pronto para ligar';
+        subtitle.textContent = 'Veja abaixo o que falta conectar na bancada:';
+      }
+
+      list.innerHTML = checks.map(c => `
+        <div class="p-2.5 rounded-xl border ${c.ok ? 'bg-emerald-950/25 border-emerald-800/50' : 'bg-rose-950/25 border-rose-800/50'} flex items-start gap-2.5">
+          <span class="font-bold mt-0.5 ${c.ok ? 'text-emerald-400' : 'text-rose-400'}">${c.ok ? '✓' : '✕'}</span>
+          <div>
+            <div class="font-bold text-white">${c.title}</div>
+            <div class="text-slate-300 mt-0.5">${c.msg}</div>
+          </div>
+        </div>
+      `).join('');
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function setFeedback(badgeText, message, color) {
+      const banner = document.getElementById('feedback-banner');
+      const badge = document.getElementById('feedback-badge');
+      const text = document.getElementById('feedback-text');
+
+      const palettes = {
+        sky: ['bg-sky-950/70 border-sky-800/60', 'bg-sky-500/20 text-sky-300 border-sky-500/30'],
+        emerald: ['bg-emerald-950/70 border-emerald-800/60', 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'],
+        amber: ['bg-amber-950/70 border-amber-800/60', 'bg-amber-500/20 text-amber-300 border-amber-500/30'],
+        red: ['bg-rose-950/80 border-rose-800/70', 'bg-rose-500/20 text-rose-300 border-rose-500/30']
+      };
+
+      const [bannerCls, badgeCls] = palettes[color] || palettes.sky;
+      banner.className = `${bannerCls} border-b px-4 py-2.5 transition-colors duration-300`;
+      badge.className = `px-2 py-0.5 rounded font-semibold border shrink-0 ${badgeCls}`;
+      badge.textContent = badgeText;
+      text.textContent = message;
+    }
+
+    // =========================================================================
+    // 10. EVENTOS DA PLACA-MÃE E INICIALIZAÇÃO
+    // =========================================================================
+    document.querySelectorAll('.slot-zone').forEach(zone => {
+      zone.addEventListener('click', () => {
+        const slotId = zone.dataset.slot;
+
+        // Caso 1: Há uma peça selecionada -> tenta instalar nela
+        if (state.selectedItemId) {
+          const item = INVENTORY_ITEMS.find(i => i.id === state.selectedItemId);
+          if (item) attemptInstall(item, slotId);
+          return;
+        }
+
+        // Caso 2: Nenhuma peça selecionada, mas o slot já tem algo -> mostra guia ou permite remover
+        if (state.installed[slotId]) {
+          const installedItem = INVENTORY_ITEMS.find(i => i.id === state.installed[slotId]);
+          if (installedItem) showItemGuide(installedItem);
+
+          // Impede remover CPU se o cooler estiver por cima
+          if (slotId === 'cpu' && state.installed.cpu_fan) {
+            setFeedback('BLOQUEADO', 'Remova primeiro o Cooler antes de retirar o Processador.', 'amber');
+            return;
+          }
+
+          state.installed[slotId] = null;
+          renderMotherboardState();
+          renderInventory();
+          updateStepTracker();
+          setFeedback('PEÇA REMOVIDA', `${installedItem ? installedItem.name : 'Componente'} foi devolvido ao inventário.`, 'sky');
+          return;
+        }
+
+        // Caso 3: Slot vazio clicado sem peça selecionada -> mostra instrução do encaixe
+        const slotHints = {
+          cpu: 'Este é o berço do Processador (LGA1700). Abra a alavanca dourada ao lado e encaixe o processador Intel.',
+          cpu_fan: 'Conector CPU_FAN: alimenta a ventoinha do cooler que vai sobre o processador.',
+          ram_a1: 'Slot de Memória RAM A1. Abra as travinhas superior e inferior antes de encaixar o pente.',
+          ram_a2: 'Slot de Memória RAM A2 (Principal). Ideal para instalar o primeiro pente de memória.',
+          ram_b1: 'Slot de Memória RAM B1. Abra as travinhas nas pontas para encaixar.',
+          ram_b2: 'Slot de Memória RAM B2 (Par do A2). Use junto com o A2 para ativar o Dual Channel.',
+          m2: 'Slot SSD M.2 NVMe: encaixe o SSD aqui sem precisar de cabos.',
+          gpu: 'Slot PCIe x16 reforçado: encaixe aqui a Placa de Vídeo.',
+          gpu_power: 'Conector auxiliar de energia da placa de vídeo (cabo PCIe 6+2 pinos).',
+          atx_24: 'Conector principal de energia da placa-mãe (cabo largo ATX 24-pinos).',
+          cpu_power: 'Alimentação dedicada do processador (cabo EPS 4+4 pinos).',
+          f_panel: 'Painel Frontal (F_PANEL): onde ligamos os fios do botão Ligar/Desligar do gabinete.'
+        };
+        setFeedback('ENCAIXE VAZIO', slotHints[slotId] || 'Arraste uma peça compatível para este local.', 'sky');
+      });
+    });
+
+    // Filtros da barra lateral
+    document.querySelectorAll('.filter-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        state.filter = tab.dataset.filter;
+        document.querySelectorAll('.filter-tab').forEach(t => {
+          t.className = 'filter-tab py-1.5 rounded-lg font-medium text-slate-400 hover:text-white transition cursor-pointer';
+        });
+        tab.className = 'filter-tab py-1.5 rounded-lg font-medium bg-sky-600 text-white transition cursor-pointer';
+        renderInventory();
+      });
+    });
+
+    document.getElementById('btn-clear-selection').addEventListener('click', clearSelection);
+    document.getElementById('btn-power').addEventListener('click', runBootDiagnostic);
+    document.getElementById('close-boot-modal').addEventListener('click', () => {
+      document.getElementById('boot-modal').classList.add('hidden');
+      document.getElementById('boot-modal').classList.remove('flex');
+    });
+    document.getElementById('btn-modal-ok').addEventListener('click', () => {
+      document.getElementById('boot-modal').classList.add('hidden');
+      document.getElementById('boot-modal').classList.remove('flex');
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      Object.keys(state.installed).forEach(k => state.installed[k] = null);
+      Object.keys(state.ramLatchesOpen).forEach(k => state.ramLatchesOpen[k] = false);
+      state.cpuLeverOpen = false;
+      clearSelection();
+      updateMechanicalLatches();
+      renderMotherboardState();
+      renderInventory();
+      updateStepTracker();
+      showDefaultGuide();
+      setFeedback('BANCADA LIMPA', 'Todas as peças voltaram para o inventário. Pronto para montar novamente!', 'sky');
+    });
+
+    // Inicialização
+    window.addEventListener('DOMContentLoaded', () => {
+      renderInventory();
+      renderMotherboardState();
+      updateMechanicalLatches();
+      updateStepTracker();
+      showDefaultGuide();
+    });
+  </script>
+</body>
+</html>
